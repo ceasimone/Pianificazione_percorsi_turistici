@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Percorsi Ottimali Barcellona - Algoritmo A*</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" />
+  <link rel="stylesheet" href="../CSSFolder/stilecitta.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    .checkbox-group {
+      margin-top: 15px;
+      display: flex;
+      justify-content: center;
+    }
+    
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      font-size: 14px;
+      color: #2c3e50;
+      background: rgba(255, 255, 255, 0.9);
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 2px solid #3498db;
+      transition: all 0.3s ease;
+    }
+    
+    .checkbox-label:hover {
+      background: rgba(52, 152, 219, 0.1);
+      border-color: #2980b9;
+    }
+    
+    .checkbox-input {
+      margin-right: 8px;
+      transform: scale(1.2);
+      accent-color: #3498db;
+    }
+    
+    .checkbox-text {
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+<div id="mapContainer">
+  <!-- Header Section -->
+  <header class="app-header">
+    <div class="header-content">
+      <div class="title-section">
+        <h1 class="city-title">🗺️ Percorsi Ottimali Barcellona</h1>
+        <p class="subtitle">Algoritmo A* per percorsi intelligenti tra i monumenti</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Interface -->
+  <main class="main-interface">
+    <!-- Status Section -->
+    <div class="status-section">
+      <div id="instruction" class="instruction-text">🎯 Seleziona sulla mappa un punto di <strong>PARTENZA</strong></div>
+      <div id="message" class="message-text"></div>
+    </div>
+
+    <!-- Date Selection Section -->
+    <div class="date-section">
+      <div class="date-container">
+        <label for="arrivalDate" class="date-label">📅 Data di Arrivo:</label>
+        <input type="date" id="arrivalDate" class="date-input" required>
+        <label for="arrivalTime" class="time-label">🕐 Orario di Arrivo:</label>
+        <input type="time" id="arrivalTime" class="time-input" value="14:00">
+      </div>
+    </div>
+
+    <!-- Map Section -->
+    <div class="map-section">
+      <div id="map" class="map-container"></div>
+    </div>
+
+    <!-- Results Section -->
+    <div class="results-section">
+      <div id="percorsoDiv" class="percorso-display"></div>
+      <div id="costoDiv" class="costo-display"></div>
+    </div>
+
+    <!-- Controls Section -->
+    <div class="controls-section">
+      <div class="button-group">
+        <button id="confirmBtn" class="btn btn-primary">
+          <span class="btn-icon">🧮</span>
+          <span class="btn-text">Calcola Percorso</span>
+        </button>
+        <button id="resetBtn" class="btn btn-secondary">
+          <span class="btn-icon">🔄</span>
+          <span class="btn-text">Reset</span>
+        </button>
+      </div>
+      <div class="checkbox-group">
+        <label class="checkbox-label">
+          <input type="checkbox" id="showDiamondCheckbox" class="checkbox-input">
+          <span class="checkbox-text">🔷 Mostra Area di Ricerca (Rombo)</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- POI Details Section -->
+    <div id="poiDetailsSection" class="poi-details-section" style="display: none;">
+      <h3 class="poi-details-title">📍 Dettagli dei POI del Percorso</h3>
+      <div id="poiDetailsContainer" class="poi-details-container"></div>
+    </div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+<script>
+  const places = [
+    { id: 1, name: "Sagrada Família", lat: 41.40363, lng: 2.17436, poi_name: "sagrada_familia", rating: 4.8 },
+    { id: 2, name: "Park Güell", lat: 41.41449, lng: 2.15269, poi_name: "park_guell", rating: 4.4 },
+    { id: 3, name: "Casa Batlló", lat: 41.39167, lng: 2.16494, poi_name: "casa_batllo", rating: 4.7 },
+    { id: 4, name: "Casa Milà – La Pedrera", lat: 41.395444, lng: 2.162011, poi_name: "casa_mila_la_pedrera", rating: 4.6 },
+    { id: 5, name: "La Rambla", lat: 41.38078, lng: 2.17372, poi_name: "la_rambla", rating: 4.4 },
+    { id: 6, name: "Mercat de la Boqueria", lat: 41.381944, lng: 2.171000, poi_name: "mercat_de_la_boqueria", rating: 4.5 },
+    { id: 7, name: "Placa de Catalunya", lat: 41.387359, lng: 2.170023, poi_name: "placa_de_catalunya", rating: 4.5 },
+    { id: 8, name: "Museu Picasso", lat: 41.385216, lng: 2.180893, poi_name: "museu_picasso", rating: 4.4 },
+    { id: 9, name: "Palau de la Música Catalana", lat: 41.387550, lng: 2.175172, poi_name: "palau_de_la_musica_catalana", rating: 4.7 },
+    { id: 10, name: "Museu Nacional d'Art de Catalunya", lat: 41.368439, lng: 2.153570, poi_name: "museu_nacional_d_art_de_catalunya", rating: 4.7 },
+    { id: 11, name: "Poble Espanyol", lat: 41.368700, lng: 2.148300, poi_name: "poble_espanyol", rating: 4.2 },
+    { id: 12, name: "Magic Fountain of Montjuïc", lat: 41.371159, lng: 2.151740, poi_name: "magic_fountain_of_montjuic", rating: 4.6 },
+    { id: 13, name: "Montjuïc Castle", lat: 41.362959, lng: 2.165064, poi_name: "montjuic_castle", rating: 4.4 },
+    { id: 14, name: "Fundació Joan Miró", lat: 41.368678, lng: 2.159921, poi_name: "fundacio_joan_miro", rating: 4.5 },
+    { id: 15, name: "Camp Nou", lat: 41.38090, lng: 2.12282, poi_name: "camp_nou", rating: 4.6 },
+    { id: 16, name: "Tibidabo Panorama", lat: 41.422684, lng: 2.118589, poi_name: "tibidabo_panorama", rating: 4.5 },
+    { id: 17, name: "Tibidabo Amusement Park", lat: 41.421839, lng: 2.119941, poi_name: "tibidabo_amusement_park", rating: 4.4 },
+    { id: 18, name: "Passeig de Gràcia", lat: 41.389193, lng: 2.168832, poi_name: "passeig_de_gracia", rating: 4.7 },
+    { id: 19, name: "Illa de la Discòrdia", lat: 41.391705, lng: 2.165120, poi_name: "illa_de_la_discordia", rating: 4.6 },
+    { id: 20, name: "Catedral di Barcelona", lat: 41.38414, lng: 2.17602, poi_name: "catedral_di_barcelona", rating: 4.6 },
+    { id: 21, name: "La Barceloneta Beach", lat: 41.377354, lng: 2.191704, poi_name: "la_barceloneta_beach", rating: 4.4 },
+    { id: 22, name: "Port Vell / Maremagnum", lat: 41.375194, lng: 2.180683, poi_name: "port_vell_maremagnum", rating: 4.6 },
+    { id: 23, name: "Museu d'Història de Catalunya", lat: 41.380834, lng: 2.185886, poi_name: "museu_d_historia_de_catalunya", rating: 4.5 },
+    { id: 24, name: "Torre Glòries", lat: 41.403568, lng: 2.189603, poi_name: "torre_glories", rating: 4.0 }
+  ];
+
+  const map = L.map('map').setView([41.3874, 2.1686], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const defaultIcon = L.icon({ iconUrl: 'https://unpkg.com/leaflet@1.9.3/dist/images/marker-icon.png', iconAnchor: [12, 41] });
+  const selectedIcon = L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png', iconAnchor: [12, 41] });
+  const greenIcon = L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png', iconAnchor: [12, 41] });
+
+  let selectedMarkers = [];
+  let diamondPolygon = null; // Per memorizzare il poligono del rombo
+  
+  // Funzione per calcolare i vertici del rombo
+  function calculateDiamondVertices(startLat, startLng, endLat, endLng, percentage = 50) {
+    // Calcola la distanza tra i due punti
+    const distance = Math.sqrt(Math.pow(endLat - startLat, 2) + Math.pow(endLng - startLng, 2));
+    
+    // Larghezza del rombo = percentuale della distanza totale
+    const diamondWidth = distance * (percentage / 100);
+    
+    // Calcola l'angolo della direzione tra start e end
+    const deltaLat = endLat - startLat;
+    const deltaLng = endLng - startLng;
+    const angle = Math.atan2(deltaLng, deltaLat);
+    
+    // Calcola i vettori perpendicolari
+    const leftAngle = angle + (Math.PI / 2);
+    const rightAngle = angle - (Math.PI / 2);
+    
+    // Larghezza perpendicolare = larghezza del rombo / 2
+    const perpendicularWidth = diamondWidth / 2;
+    
+    // Calcola i 4 vertici del rombo
+    const vertices = [
+      // Vertice sinistro superiore
+      [startLat + perpendicularWidth * Math.cos(leftAngle), startLng + perpendicularWidth * Math.sin(leftAngle)],
+      // Vertice destro superiore
+      [startLat + perpendicularWidth * Math.cos(rightAngle), startLng + perpendicularWidth * Math.sin(rightAngle)],
+      // Vertice destro inferiore
+      [endLat + perpendicularWidth * Math.cos(rightAngle), endLng + perpendicularWidth * Math.sin(rightAngle)],
+      // Vertice sinistro inferiore
+      [endLat + perpendicularWidth * Math.cos(leftAngle), endLng + perpendicularWidth * Math.sin(leftAngle)]
+    ];
+    
+    return vertices;
+  }
+  
+  // Funzione per mostrare/nascondere il rombo
+  function toggleDiamond() {
+    const checkbox = document.getElementById('showDiamondCheckbox');
+    
+    if (checkbox.checked && selectedMarkers.length === 2) {
+      // Mostra il rombo
+      const startPlace = places.find(p => p.id === selectedMarkers[0].placeId);
+      const endPlace = places.find(p => p.id === selectedMarkers[1].placeId);
+      
+      if (startPlace && endPlace) {
+        // Usa la percentuale finale utilizzata dal sistema (se disponibile), altrimenti usa 100%
+        let percentage = window.percentualeFinale || 100.0;
+        let vertices = calculateDiamondVertices(startPlace.lat, startPlace.lng, endPlace.lat, endPlace.lng, percentage);
+        
+        // Rimuovi il rombo precedente se esiste
+        if (diamondPolygon) {
+          map.removeLayer(diamondPolygon);
+        }
+        
+        // Crea il poligono del rombo
+        diamondPolygon = L.polygon(vertices, {
+          color: '#3498db',
+          weight: 3,
+          opacity: 0.8,
+          fillColor: '#3498db',
+          fillOpacity: 0.2,
+          dashArray: '5, 5'
+        }).addTo(map);
+        
+        // Aggiungi tooltip al rombo con la percentuale utilizzata
+        diamondPolygon.bindTooltip(`🔷 Area di Ricerca Adattiva (${percentage.toFixed(1)}%)`, {
+          permanent: false,
+          direction: 'center'
+        });
+      }
+    } else {
+      // Nascondi il rombo
+      if (diamondPolygon) {
+        map.removeLayer(diamondPolygon);
+        diamondPolygon = null;
+      }
+    }
+  }
+  
+  // Event listener per il checkbox
+  document.getElementById('showDiamondCheckbox').addEventListener('change', toggleDiamond);
+  
+  places.forEach(place => {
+    const marker = L.marker([place.lat, place.lng], { icon: defaultIcon })
+      .addTo(map);
+
+    // Tooltip personalizzato con nome e immagine
+    marker.bindTooltip(
+      `<div style="text-align:center;">
+        <b>${place.name}</b><br>
+        <img src="Immagini/Barcellona/${place.id}.jpg" onerror="this.onerror=null;this.src='Immagini/Barcellona/${place.id}.JPG'" alt="${place.name}" style="width:120px;max-height:100px;object-fit:cover;border-radius:8px;">
+      </div>`,
+      { direction: 'top', offset: [0, -10], permanent: false, sticky: true, className: 'custom-tooltip' }
+    );
+
+    marker.placeId = place.id;
+
+    marker.on('click', () => {
+      if (selectedMarkers.length === 0) {
+        selectedMarkers.push(marker);
+        marker.setIcon(selectedIcon);
+        document.getElementById('instruction').innerHTML = "🎯 Seleziona sulla mappa un punto di <strong>ARRIVO</strong>";
+      } else if (selectedMarkers.length === 1 && marker !== selectedMarkers[0]) {
+        selectedMarkers.push(marker);
+        marker.setIcon(greenIcon);
+        document.getElementById('instruction').innerHTML = "✅ Partenza e arrivo selezionati, premi <strong>Calcola Percorso</strong>";
+        
+        // Se il checkbox è attivato, mostra automaticamente il rombo
+        const checkbox = document.getElementById('showDiamondCheckbox');
+        if (checkbox.checked) {
+          toggleDiamond();
+        }
+      }
+      message.textContent = '';
+    });
+  });
+
+  
+  const message = document.getElementById('message');
+
+  // Imposta la data di oggi come default
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('arrivalDate').value = today;
+
+  document.getElementById('confirmBtn').addEventListener('click', () => {
+  const arrivalDate = document.getElementById('arrivalDate').value;
+  const arrivalTime = document.getElementById('arrivalTime').value;
+  
+  if (selectedMarkers.length < 2) {
+    message.textContent = '❌ Seleziona prima partenza e arrivo';
+    message.style.color = '#e74c3c';
+  } else if (!arrivalDate) {
+    message.textContent = '❌ Seleziona una data di arrivo';
+    message.style.color = '#e74c3c';
+  } else {
+    const idPartenza = selectedMarkers[0].placeId;
+    const idArrivo = selectedMarkers[1].placeId;
+
+    // Mostra indicatore di caricamento
+    const confirmBtn = document.getElementById('confirmBtn');
+    const btnText = confirmBtn.querySelector('.btn-text');
+    btnText.textContent = 'Calcolando...';
+    confirmBtn.disabled = true;
+    message.textContent = '🧮 Algoritmo A* in esecuzione...';
+    message.style.color = '#3498db';
+
+    // Invia i dati al server API
+    fetch('http://127.0.0.1:8000/log_selection', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        partenza: idPartenza,
+        arrivo: idArrivo,
+        citta: "Barcellona"
+      })
+    })
+    .then(response => {
+      if (response.ok) {
+        // Dopo aver loggato la selezione, calcola il percorso
+        return fetch('http://127.0.0.1:8000/calcola_percorso', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            partenza: idPartenza,
+            arrivo: idArrivo,
+            citta: "Barcellona"
+          })
+        });
+      } else {
+        message.textContent = 'Errore durante l\'invio dei dati';
+        throw new Error('Errore log_selection');
+      }
+    })
+    .then(response => response ? response.json() : null)
+    .then(data => {
+      // Ripristina il bottone
+      const confirmBtn = document.getElementById('confirmBtn');
+      const btnText = confirmBtn.querySelector('.btn-text');
+      btnText.textContent = 'Calcola Percorso';
+      confirmBtn.disabled = false;
+      
+      if (!data) return;
+      const percorsoDiv = document.getElementById('percorsoDiv');
+      const costoDiv = document.getElementById('costoDiv');
+      
+      if (data.percorso && data.percorso.length > 0) {
+        message.textContent = '✅ Percorso calcolato con successo!';
+        message.style.color = '#27ae60';
+        // Mostra il percorso come testo (con nomi)
+        const percorsoNomi = data.percorso.map(id => {
+          const place = places.find(p => p.id === id);
+          return place ? place.name : id;
+        });
+        percorsoDiv.innerHTML = '<span style="color: #2c3e50; font-size: 18px;">🗺️ <strong>Percorso Ottimale:</strong></span><br>' + 
+                                '<span style="color: #34495e; font-size: 16px;">' + percorsoNomi.join(' → ') + '</span>';
+        
+        // Mostra il costo
+        if (data.costo) {
+          costoDiv.innerHTML = '<span style="color: #27ae60; font-size: 16px;">💰 <strong>Costo Totale:</strong> ' + data.costo.toFixed(2) + '</span>';
+        }
+        
+        // Salva la percentuale finale utilizzata dal sistema
+        window.percentualeFinale = data.percentuale || 100.0;
+        
+        // Se il checkbox del rombo è attivo, aggiorna il rombo con la percentuale effettiva
+        const checkbox = document.getElementById('showDiamondCheckbox');
+        if (checkbox && checkbox.checked) {
+          toggleDiamond();
+        }
+        
+        // Mostra i dettagli dei POI
+        displayPOIDetails(data.percorso, arrivalDate, arrivalTime);
+        
+        // Polyline con stile migliorato
+        const latlngs = data.percorso.map(id => {
+          const place = places.find(p => p.id === id);
+          return [place.lat, place.lng];
+        });
+        if (window.percorsoLine) {
+          map.removeLayer(window.percorsoLine);
+        }
+        window.percorsoLine = L.polyline(latlngs, {
+          color: '#e74c3c', 
+          weight: 6, 
+          opacity: 0.8,
+          dashArray: '10, 10'
+        }).addTo(map);
+        
+        // Aggiungi marker speciali per partenza e arrivo
+        if (window.startMarker) map.removeLayer(window.startMarker);
+        if (window.endMarker) map.removeLayer(window.endMarker);
+        
+        const startPlace = places.find(p => p.id === data.percorso[0]);
+        const endPlace = places.find(p => p.id === data.percorso[data.percorso.length - 1]);
+        
+        window.startMarker = L.marker([startPlace.lat, startPlace.lng], {
+          icon: L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
+            iconAnchor: [12, 41]
+          })
+        }).addTo(map);
+        
+        window.endMarker = L.marker([endPlace.lat, endPlace.lng], {
+          icon: L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+            iconAnchor: [12, 41]
+          })
+        }).addTo(map);
+        
+        map.fitBounds(window.percorsoLine.getBounds());
+      } else {
+        percorsoDiv.innerHTML = '<span style="color: #e74c3c; font-size: 16px;">❌ Nessun percorso trovato</span>';
+        costoDiv.textContent = '';
+        if (window.percorsoLine) {
+          map.removeLayer(window.percorsoLine);
+          window.percorsoLine = null;
+        }
+      }
+    })
+    .catch((error) => {
+      // Ripristina il bottone
+      const confirmBtn = document.getElementById('confirmBtn');
+      const btnText = confirmBtn.querySelector('.btn-text');
+      btnText.textContent = 'Calcola Percorso';
+      confirmBtn.disabled = false;
+      message.textContent = '❌ Errore di rete o server non raggiungibile';
+      message.style.color = '#e74c3c';
+      console.error('Errore:', error);
+    });
+  }
+});
+
+  // Funzione per visualizzare i dettagli dei POI
+  function displayPOIDetails(percorsoIds, arrivalDate, arrivalTime) {
+    const poiDetailsSection = document.getElementById('poiDetailsSection');
+    const poiDetailsContainer = document.getElementById('poiDetailsContainer');
+    
+    poiDetailsContainer.innerHTML = '';
+    
+    // Calcola mese e giorno dalla data
+    const date = new Date(arrivalDate);
+    const monthNames = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+    const dayNames = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+    const mese = monthNames[date.getMonth()];
+    const giorno = dayNames[date.getDay()];
+    
+    // Ottieni i nomi POI per la richiesta API
+    const poiNames = percorsoIds.map(id => {
+      const place = places.find(p => p.id === id);
+      return place ? place.poi_name : null;
+    }).filter(name => name !== null);
+    
+    // Richiedi dettagli dal server
+    fetch('http://127.0.0.1:8000/poi_details', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        citta: 'barcellona',
+        poi_names: poiNames,
+        mese: mese,
+        giorno: giorno
+      })
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.dettagli) {
+        data.dettagli.forEach((poi, index) => {
+          const poiCard = createPOICardFromAPI(poi, index + 1, arrivalDate, arrivalTime);
+          poiDetailsContainer.appendChild(poiCard);
+        });
+        poiDetailsSection.style.display = 'block';
+      } else {
+        console.error('Errore nel recupero dettagli POI:', data.errore);
+        // Fallback con dati di base
+        percorsoIds.forEach((poiId, index) => {
+          const place = places.find(p => p.id === poiId);
+          if (place) {
+            const poiCard = createPOICardFallback(place, index + 1);
+            poiDetailsContainer.appendChild(poiCard);
+          }
+        });
+        poiDetailsSection.style.display = 'block';
+      }
+    })
+    .catch(error => {
+      console.error('Errore nella richiesta dettagli POI:', error);
+      // Fallback con dati di base
+      percorsoIds.forEach((poiId, index) => {
+        const place = places.find(p => p.id === poiId);
+        if (place) {
+          const poiCard = createPOICardFallback(place, index + 1);
+          poiDetailsContainer.appendChild(poiCard);
+        }
+      });
+      poiDetailsSection.style.display = 'block';
+    });
+  }
+  
+  // Funzione per creare una card POI dai dati API
+  function createPOICardFromAPI(poiData, stepNumber, arrivalDate, arrivalTime) {
+    const card = document.createElement('div');
+    card.className = 'poi-card';
+    
+    // Calcola il giorno della settimana
+    const date = new Date(arrivalDate);
+    const dayNames = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
+    const dayName = dayNames[date.getDay()];
+    
+    // Formatta il costo
+    const costoText = poiData.costo > 0 ? `€${poiData.costo.toFixed(2)}` : 'Gratuito';
+    
+    card.innerHTML = `
+      <div class="poi-header">
+        <h4 class="poi-name">${poiData.nome.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</h4>
+        <span class="poi-step">Tappa ${stepNumber}</span>
+      </div>
+      
+      <div class="poi-info-grid">
+        <div class="poi-info-item">
+          <span class="poi-info-label">Categoria</span>
+          <span class="poi-info-value">${poiData.categoria.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</span>
+        </div>
+        <div class="poi-info-item">
+          <span class="poi-info-label">Tipo</span>
+          <span class="poi-info-value">${poiData.tipo_costo === 'gratuito' ? 'Gratuito' : 'Pagamento'}</span>
+        </div>
+        <div class="poi-info-item">
+          <span class="poi-info-label">Costo</span>
+          <span class="poi-info-value">${costoText}</span>
+        </div>
+        <div class="poi-info-item">
+          <span class="poi-info-label">ID</span>
+          <span class="poi-info-value">#${poiData.id}</span>
+        </div>
+      </div>
+      
+      <div class="poi-rating">
+        <span class="poi-stars">${'★'.repeat(Math.floor(poiData.valutazione))}${'☆'.repeat(5 - Math.floor(poiData.valutazione))}</span>
+        <span class="poi-rating-text">${poiData.valutazione}/5.0</span>
+      </div>
+      
+      <div class="poi-schedule">
+        <div class="poi-schedule-title">🕐 Orari di Apertura (${dayName})</div>
+        <div class="poi-schedule-content">${poiData.orario}</div>
+      </div>
+    `;
+    
+    return card;
+  }
+  
+  // Funzione fallback per creare una card POI con dati di base
+  function createPOICardFallback(place, stepNumber) {
+    const card = document.createElement('div');
+    card.className = 'poi-card';
+    
+    card.innerHTML = `
+      <div class="poi-header">
+        <h4 class="poi-name">${place.name}</h4>
+        <span class="poi-step">Tappa ${stepNumber}</span>
+      </div>
+      
+      <div class="poi-info-grid">
+        <div class="poi-info-item">
+          <span class="poi-info-label">ID</span>
+          <span class="poi-info-value">#${place.id}</span>
+        </div>
+        <div class="poi-info-item">
+          <span class="poi-info-label">Valutazione</span>
+          <span class="poi-info-value">${place.rating || 'N/A'}/5.0</span>
+        </div>
+      </div>
+      
+      <div class="poi-schedule">
+        <div class="poi-schedule-title">ℹ️ Informazioni</div>
+        <div class="poi-schedule-content">Dettagli non disponibili al momento</div>
+      </div>
+    `;
+    
+    return card;
+  }
+  
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    selectedMarkers.forEach(marker => marker.setIcon(defaultIcon));
+    selectedMarkers = [];
+    message.textContent = '';
+    document.getElementById('instruction').innerHTML = "🎯 Seleziona sulla mappa un punto di <strong>PARTENZA</strong>";
+    document.getElementById('percorsoDiv').innerHTML = '';
+    document.getElementById('costoDiv').innerHTML = '';
+    
+    // Nascondi la sezione dettagli POI
+    document.getElementById('poiDetailsSection').style.display = 'none';
+    
+    // Rimuovi tutti gli elementi del percorso
+    if (window.percorsoLine) {
+      map.removeLayer(window.percorsoLine);
+      window.percorsoLine = null;
+    }
+    if (window.startMarker) {
+      map.removeLayer(window.startMarker);
+      window.startMarker = null;
+    }
+    if (window.endMarker) {
+      map.removeLayer(window.endMarker);
+      window.endMarker = null;
+    }
+    
+    // Rimuovi il rombo e deseleziona il checkbox
+    if (diamondPolygon) {
+      map.removeLayer(diamondPolygon);
+      diamondPolygon = null;
+    }
+    document.getElementById('showDiamondCheckbox').checked = false;
+  });
+</script>
+</body>
+</html> 
