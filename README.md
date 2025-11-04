@@ -153,10 +153,10 @@ app.run(host='127.0.0.1', port=8000)  # Cambia 8000 con una porta libera
 
 ### Timeout Query Prolog
 
-Il timeout di default per le query Prolog è 60 secondi. Per modificarlo, edita `api_server.py`:
+Il timeout di default per le query Prolog è 30 secondi. Per modificarlo, edita `api_server.py`:
 
 ```python
-result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
 ```
 
 ## 🔧 Risoluzione Problemi
